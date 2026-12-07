@@ -1,75 +1,37 @@
-//! SigmaOS-application-autostart-management — CLI over the persistent management store.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-autostart — manage XDG autostart entries.
 //!
-//! Commands:
-//!   management add <id> <name> [kind] [detail]
-//!   management list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
+//! usage: sigmaos-autostart <command>
+//!   list                     all effective autostart entries
+//!   get <id>                 one entry
+//!   enable <id>              remove Hidden override
+//!   disable <id>             write Hidden=true override
+//!   remove <id>              delete user override
 //!
-//! Store location: `--store PATH`, `$SIGMAOS_APPLICATION_AUTOSTART_MANAGEMENT_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/application-autostart-management.db`.
+//! Honors XDG_CONFIG_HOME; system dirs /etc/xdg/autostart and
+//! /usr/share/autostart are read for listing/precedence.
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use application_autostart_management::{ApplicationAutostartManagement, Event, Management};
+use application_autostart_management::AutostartManager;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-application-autostart-management: {msg}");
+    eprintln!("sigmaos-autostart: {msg}");
     ExitCode::FAILURE
 }
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-application-autostart-management [--store PATH] <command>\n\
+        "usage: sigmaos-autostart <command>\n\
          \n\
          commands:\n\
-         \x20 management add <id> <name> [kind] [detail]\n\
-         \x20 management list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 list\n\
+         \x20 get <id>\n\
+         \x20 enable <id>\n\
+         \x20 disable <id>\n\
+         \x20 remove <id>"
     );
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_APPLICATION_AUTOSTART_MANAGEMENT_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/application-autostart-management.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME").ok().map(|h| {
-                PathBuf::from(h).join(".local/state/sigmaos/application-autostart-management.db")
-            })
-        })
-        .unwrap_or_else(|| PathBuf::from("application-autostart-management.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
@@ -77,88 +39,68 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let mgr = AutostartManager::new();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        usage()
     };
-    let mut store = match ApplicationAutostartManagement::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
+    let rest = &args[1..];
 
-    let mut dirty = false;
     match cmd {
-        "management" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_management(Management {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "list" => match mgr.list() {
+            Ok(entries) => {
+                for e in &entries {
+                    println!(
+                        "{}\t{}\t{}\t{}",
+                        e.id,
+                        if e.hidden { "disabled" } else { "enabled" },
+                        if e.user_override { "user" } else { "system" },
+                        e.name
+                    );
                 }
+                ExitCode::SUCCESS
             }
-            Some("list") => {
-                for it in store.managements() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
+            Err(e) => fail(e),
         },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "get" => {
+            let Some(id) = rest.first() else { usage() };
+            match mgr.get(id) {
+                Ok(Some(e)) => {
+                    println!("Id: {}", e.id);
+                    println!("Name: {}", e.name);
+                    println!("Exec: {}", e.exec);
+                    println!("Hidden: {}", e.hidden);
+                    println!("UserOverride: {}", e.user_override);
+                    println!("Path: {}", e.path.display());
+                    ExitCode::SUCCESS
                 }
+                Ok(None) => fail(format!("no autostart entry for {id}")),
+                Err(e) => fail(e),
             }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("managements: {}", store.management_count());
-            println!("events: {}", store.event_count());
         }
+        "enable" => match rest.first() {
+            Some(id) => match mgr.enable(id) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "disable" => match rest.first() {
+            Some(id) => match mgr.disable(id) {
+                Ok(p) => {
+                    println!("disabled via {}", p.display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "remove" => match rest.first() {
+            Some(id) => match mgr.remove(id) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
