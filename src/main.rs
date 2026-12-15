@@ -21,24 +21,29 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-autostart <command>\n\
+const USAGE: &str = "usage: sigmaos-autostart <command>\n\
          \n\
          commands:\n\
          \x20 list\n\
          \x20 get <id>\n\
          \x20 enable <id>\n\
          \x20 disable <id>\n\
-         \x20 remove <id>"
-    );
+         \x20 remove <id>";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+        help();
     }
     let mgr = AutostartManager::new();
     let Some(cmd) = args.first().map(String::as_str) else {
