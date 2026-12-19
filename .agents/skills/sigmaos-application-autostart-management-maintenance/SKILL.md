@@ -1,6 +1,6 @@
 ---
 name: sigmaos-application-autostart-management-maintenance
-description: Maintain SigmaOS-application-autostart-management (system): Application Autostart Management
+description: "Maintain SigmaOS-application-autostart-management (system): Application Autostart Management"
 ---
 
 # SigmaOS-application-autostart-management Maintenance & Parity Skill
