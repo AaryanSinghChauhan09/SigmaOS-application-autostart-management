@@ -7,7 +7,7 @@ description = "Application Autostart Management"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-application-autostart-management"]
 depends_on = []
 
 [maturity]
