@@ -4,7 +4,7 @@ Application Autostart Management
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-application-autostart-management`
 - **Maturity:** Implemented
 - **Language:** rust
 
