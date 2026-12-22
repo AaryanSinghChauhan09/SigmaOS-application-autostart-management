@@ -1,10 +1,10 @@
 # SigmaOS-application-autostart-management
 
-Application Autostart Management
+XDG autostart control.
 
 ## Overview
 
-`SigmaOS-application-autostart-management` — Application Autostart Management. It follows the fleet-wide
+`SigmaOS-application-autostart-management` — XDG autostart control.. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

@@ -3,7 +3,7 @@ name = "SigmaOS-application-autostart-management"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Application Autostart Management"
+description = "XDG autostart control."
 upstream = []
 
 [contract]

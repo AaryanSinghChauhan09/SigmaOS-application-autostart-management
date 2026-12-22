@@ -7,7 +7,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-application-autostart-management
-- **Description:** Application Autostart Management
+- **Description:** XDG autostart control.
 - **Implementation:** Rust — 3 source file(s), ~541 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3

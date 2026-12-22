@@ -1,6 +1,6 @@
 # SigmaOS-application-autostart-management
 
-- **Description:** Application Autostart Management
+- **Description:** XDG autostart control.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~531 non-empty LOC
 - **Tests:** `tests/` present

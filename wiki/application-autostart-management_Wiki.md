@@ -1,6 +1,6 @@
 # SigmaOS-application-autostart-management Component Wiki
 
-Application Autostart Management
+XDG autostart control.
 
 ## Component contract
 
